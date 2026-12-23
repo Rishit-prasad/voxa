@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html,body{margin:0;height:100%;background:transparent;overflow:hidden;font-family:system-ui,sans-serif}
+  .pill{display:flex;align-items:center;gap:14px;height:48px;padding:0 22px;box-sizing:border-box;
+    background:#111110;border-radius:24px;box-shadow:0 10px 32px rgba(0,0,0,.45)}
+  .dot{width:26px;height:26px;border-radius:50%;background:#969691;flex:none;position:relative}
+  .dot::before,.dot::after{content:"";position:absolute;top:9px;width:3px;height:8px;border-radius:2px;background:#111110}
+  .dot::before{left:8px}.dot::after{right:8px}
+  .bars{display:flex;align-items:center;gap:6px;height:26px}
+  .bars i{display:block;width:4px;height:8px;border-radius:3px;background:#ff2e93}
+  body.rec .dot{background:#ff2e93}
+  body.rec .bars i{animation:eq .7s ease-in-out infinite alternate}
+  body.rec .bars i:nth-child(2){animation-delay:.12s}
+  body.rec .bars i:nth-child(3){animation-delay:.24s}
+  body.rec .bars i:nth-child(4){animation-delay:.08s}
+  body.rec .bars i:nth-child(5){animation-delay:.3s}
+  body.busy .bars i{animation:eq 1s ease-in-out infinite alternate;background:#ff8cc6}
+  body.busy .bars i:nth-child(2){animation-delay:.15s}
+  body.busy .bars i:nth-child(3){animation-delay:.3s}
+  body.busy .bars i:nth-child(4){animation-delay:.45s}
+  body.busy .bars i:nth-child(5){animation-delay:.6s}
+  @keyframes eq{from{height:5px}to{height:24px}}
+</style>
+</head>
+<body>
+  <div class="pill"><div class="dot"></div><div class="bars"><i></i><i></i><i></i><i></i><i></i></div></div>
+<script>
+  if (window.voxaOverlay) window.voxaOverlay.onState(s => {
+    document.body.classList.toggle('rec', s === 'rec');
+    document.body.classList.toggle('busy', s === 'busy');
+  });
+</script>
+</body>
+</html>

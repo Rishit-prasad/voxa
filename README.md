@@ -25,10 +25,39 @@ Closing the window keeps Voxa running in the system tray. Right-click the tray i
 
 Voxa runs on your PC. Audio is sent to Groq only to be transcribed, using your own key.
 
+## Linux (Mint/Ubuntu, X11)
+
+This fork adds Linux support. It targets X11 sessions (e.g. Linux Mint 27 with Cinnamon on X11).
+
+1. **Install the runtime helpers** Voxa uses to paste text and watch for your talk key:
+
+   ```
+   sudo apt install xdotool xclip python3
+   ```
+
+2. **Download a build** from *Releases* — either the `.AppImage`
+   (`chmod +x Voxa-*.AppImage && ./Voxa-*.AppImage`) or the `.deb`
+   (`sudo apt install ./Voxa-*.deb`).
+3. **Talk-key permissions (first run only):** the key watcher reads `/dev/input`.
+   If the status line says the key listener is not running, add your user to the
+   `input` group and log out/in once:
+
+   ```
+   sudo usermod -aG input "$USER"
+   ```
+
+4. Paste a free Groq key into Settings, pick your talk key, then hold it, speak,
+   and release. Modifier combos (like Ctrl+Alt) work best as a talk key on Linux:
+   the key is watched globally but not swallowed, so a normal letter key would
+   also type into the focused app.
+
+Wayland sessions are not supported yet.
+
 ## Build it yourself
 
 ```
 npm install
 npm start          # run
-npm run dist       # build (run on Windows)
+npm run dist       # build Windows (run on Windows)
+npm run dist:linux # build Linux AppImage + deb (run on Linux, or via GitHub Actions)
 ```
