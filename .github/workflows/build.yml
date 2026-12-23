@@ -1,0 +1,63 @@
+name: Build Voxa
+
+on:
+  push:
+    branches: [main, linux-port]
+    tags: ["v*", "linux-*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build Linux (AppImage + deb)
+        run: npm run dist:linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voxa-linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Build Windows (NSIS)
+        run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voxa-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            voxa-linux/*.AppImage
+            voxa-linux/*.deb
+            voxa-windows/*.exe
+            voxa-windows/*.zip
+          generate_release_notes: true

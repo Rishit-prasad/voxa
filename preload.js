@@ -23,6 +23,8 @@ const desktop = {
   },
   os: { platform: () => inv('os.platform'), homedir: () => inv('os.homedir') },
   shell: { openPath: p => inv('shell.openPath', p) },
+  clipboard: { writeText: t => inv('clipboard.writeText', t), readText: () => inv('clipboard.readText') },
+  overlay: { set: s => inv('overlay.set', s) },
   permissions: { state: async k => (k ? 'denied' : { 'full-access': 'granted' }), request: noop, manage: noop },
   window: { show: () => inv('win.show'), setOptions: noop },
   app: { dock: { setIcon: noop } },

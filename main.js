@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, clipboard, screen } = require('electron');
 const path = require('path'), fs = require('fs'), os = require('os'), cp = require('child_process');
 if (!app.requestSingleInstanceLock()) { app.quit(); return; }
 let win, tray, quitting = false;
@@ -56,3 +56,35 @@ ipcMain.handle('spawn', (e, cmd, args) => {
 });
 ipcMain.handle('proc.write', (_, id, d) => { const p = procs.get(id); if (p && p.stdin.writable) p.stdin.write(d); return true; });
 ipcMain.handle('proc.kill', (_, id) => { const p = procs.get(id); if (p) { try { p.kill(); } catch {} } return true; });
+ipcMain.handle('clipboard.writeText', (_, t) => { clipboard.writeText(String(t ?? '')); return true; });
+ipcMain.handle('clipboard.readText', () => clipboard.readText());
+
+// Linux recording overlay (Windows uses the WinForms pill in index.html)
+let overlayWin = null;
+function ensureOverlay() {
+  if (overlayWin && !overlayWin.isDestroyed()) return overlayWin;
+  const wa = screen.getPrimaryDisplay().workArea;
+  const w = 172, h = 48;
+  overlayWin = new BrowserWindow({
+    width: w, height: h,
+    x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + wa.height - h - 24),
+    frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: true,
+    focusable: false, resizable: false, movable: false, show: false,
+    webPreferences: { preload: path.join(__dirname, 'overlay-preload.js'), contextIsolation: true, sandbox: true }
+  });
+  overlayWin.setAlwaysOnTop(true, 'screen-saver');
+  try { overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
+  overlayWin.loadFile(path.join(__dirname, 'overlay.html'));
+  overlayWin.on('closed', () => { overlayWin = null; });
+  return overlayWin;
+}
+ipcMain.handle('overlay.set', (_, state) => {
+  try {
+    const w = ensureOverlay();
+    if (state === 'rec' || state === 'busy') {
+      w.webContents.send('overlay.state', state);
+      if (!w.isVisible()) w.showInactive();
+    } else if (w.isVisible()) w.hide();
+  } catch (e) { console.error(e); }
+  return true;
+});
