@@ -19,7 +19,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build Linux (AppImage + deb)
-        run: npm run dist:linux
+        run: npm run dist:linux -- --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: voxa-linux
@@ -37,7 +37,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Build Windows (NSIS)
-        run: npm run dist:win
+        run: npm run dist:win -- --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: voxa-windows
