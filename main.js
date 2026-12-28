@@ -36,6 +36,7 @@ ipcMain.handle('fs.mkdir', async (_, p, o) => { await fs.promises.mkdir(norm(p),
 ipcMain.handle('fs.rm', async (_, p, o) => { await fs.promises.rm(norm(p), { force: true, ...(o || {}) }); return true; });
 ipcMain.handle('os.platform', () => process.platform === 'win32' ? 'win32' : process.platform);
 ipcMain.handle('os.homedir', () => os.homedir());
+ipcMain.handle('os.session', () => process.env.XDG_SESSION_TYPE || (process.env.WAYLAND_DISPLAY ? 'wayland' : process.env.DISPLAY ? 'x11' : ''));
 ipcMain.handle('shell.openPath', async (_, p) => { const r = await shell.openPath(norm(p)); if (r) throw new Error(r); return true; });
 ipcMain.handle('win.show', () => { show(); return true; });
 ipcMain.handle('exec', (_, cmd, o) => new Promise(res => {

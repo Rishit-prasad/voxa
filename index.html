@@ -261,7 +261,8 @@ const MODES=[
  {id:'raw',n:'Raw',d:'Exactly what the engine heard. No AI.',p:''}];
 const isWin=()=>plat==='win32';
 const isLinux=()=>plat==='linux';
-let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
+const isWayland=()=>isLinux()&&sessionType==='wayland';
+let D=null,sample=null,dict=null,plat='',sessionType='',home='',dir='',full=false,engineOk=false,regKey='';
 let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
 let phase='idle',t0=0,rec=null,liveTxt='',finals='';
 
@@ -558,7 +559,7 @@ class HoldLogic:
         return out
 
 def parse_args(argv):
-    keys, lock = [], True
+    keys, lock, inject = [], True, 'xdotool'
     i = 0
     while i < len(argv):
         if argv[i] == '--keys' and i + 1 < len(argv):
@@ -567,12 +568,15 @@ def parse_args(argv):
         elif argv[i] == '--lock' and i + 1 < len(argv):
             lock = argv[i + 1] != '0'
             i += 2
+        elif argv[i] == '--inject' and i + 1 < len(argv):
+            inject = argv[i + 1]
+            i += 2
         else:
             i += 1
-    return keys, lock
+    return keys, lock, inject
 
 def main():
-    keys, lock = parse_args(sys.argv[1:])
+    keys, lock, inject = parse_args(sys.argv[1:])
     if not keys:
         print('no talk keys configured', file=sys.stderr, flush=True)
         return 2
@@ -609,7 +613,10 @@ def main():
                     line, stdin_buf = stdin_buf.split(b'\\n', 1)
                     if line.strip() == b'K:enter':
                         try:
-                            subprocess.Popen(['xdotool', 'key', 'Return'])
+                            if inject == 'ydotool':
+                                subprocess.Popen(['ydotool', 'key', '28:1', '28:0'])
+                            else:
+                                subprocess.Popen(['xdotool', 'key', 'Return'])
                         except OSError:
                             pass
                 continue
@@ -729,7 +736,7 @@ function wireWatcher(p,out){let buf='';
  p.stderr.on('data',c=>{wErr+=c;log('watcher: '+c)});p.on('error',e=>log('watcher error: '+e.message));p.on('exit',c=>{if(watcher===p){watcher=null;linuxHold=false;linuxRecP=null;wReady=false;log('key watcher stopped (code '+c+')');toast('The key listener stopped. '+String(wErr).slice(0,220));status()}})}
 async function startLinuxWatcher(){try{if(watcher)await watcher.kill()}catch{}watcher=null;linuxHold=true;linuxRecP=null;linuxRecErr=null;
  try{await D.fs.writeFile(dir+'/watcher.py',EVDEV_PY,'utf8')}catch(e){return log('cannot write watcher.py: '+e.message)}
- const out=dir+'/hold.wav',p=D.childProcess.spawn('python3',[wp(dir+'/watcher.py'),'--keys',st.cfg.holdKeys.join(','),'--lock',st.cfg.hands===false?'0':'1']);watcher=p;micsTmp=[];wReady=false;wErr='';wireWatcher(p,out);
+ const out=dir+'/hold.wav',p=D.childProcess.spawn('python3',[wp(dir+'/watcher.py'),'--keys',st.cfg.holdKeys.join(','),'--lock',st.cfg.hands===false?'0':'1','--inject',isWayland()?'ydotool':'xdotool']);watcher=p;micsTmp=[];wReady=false;wErr='';wireWatcher(p,out);
  log('starting Linux key watcher for '+st.cfg.holdKeys.join('+'))}
 async function refreshMics(){try{const devs=await navigator.mediaDevices.enumerateDevices();const ins=devs.filter(d=>d.kind==='audioinput');micMap={};ins.forEach(d=>{if(d.label)micMap[d.label]=d.deviceId});mics=ins.map(d=>d.label||'Microphone');renderMics()}catch(e){log('mic list failed: '+e.message)}}
 async function startWatcher(){if(!full)return;if(isLinux())return startLinuxWatcher();if(!isWin())return;try{if(watcher)await watcher.kill()}catch{}watcher=null;
@@ -819,7 +826,9 @@ async function groqChat(prompt,big){const c=st.cfg,model=big?'openai/gpt-oss-120
  return t.trim()}
 async function ai(prompt,big){try{const t=await groqChat(prompt,big);if(t)return t}catch(e){log('fast cleanup failed: '+e.message)}
  if(!sample)return null;try{const r=await sample(prompt,{modelTier:'quick'});return r.text.trim()}catch(e){if(e?.code==='not_granted')sample=null;console.warn(e);return null}}
-async function grabSelection(){if(!full)return '';if(isLinux()){try{await D.childProcess.exec('xdotool key ctrl+c',{timeout:8000});await new Promise(r=>setTimeout(r,250));return ((await D.clipboard.readText())||'').trim()}catch{return ''}}try{let cmd;
+async function linuxInjectKey(kind){if(isWayland()){const codes={paste:'29:1 47:1 47:0 29:0',copy:'29:1 46:1 46:0 29:0',enter:'28:1 28:0'}[kind];const r=await D.childProcess.exec('ydotool key '+codes,{timeout:10000});if(r.code!==0)throw new Error(r.stderr||'ydotool failed — is ydotoold running? (sudo systemctl enable --now ydotool)');return true}
+ const key={paste:'ctrl+v',copy:'ctrl+c',enter:'Return'}[kind];const r=await D.childProcess.exec('xdotool key '+key,{timeout:10000});if(r.code!==0)throw new Error(r.stderr||'xdotool failed');return true}
+async function grabSelection(){if(!full)return '';if(isLinux()){try{await linuxInjectKey('copy');await new Promise(r=>setTimeout(r,250));let t=((await D.clipboard.readText())||'').trim();if(!t&&isWayland()){try{const r=await D.childProcess.exec('wl-paste -n',{timeout:8000});if(r.code===0)t=r.stdout.trim()}catch{}}return t}catch{return ''}}try{let cmd;
  if(isWin())cmd=`powershell -NoProfile -STA -Command "Set-Clipboard -Value ' ';Add-Type -AssemblyName System.Windows.Forms;[System.Windows.Forms.SendKeys]::SendWait('^c');Start-Sleep -Milliseconds 180;Get-Clipboard -Raw"`;
  else if(plat==='darwin')cmd=`printf ' ' | pbcopy; osascript -e 'tell application "System Events" to keystroke "c" using command down'; sleep 0.2; pbpaste`;
  else cmd=`xdotool key ctrl+c; sleep 0.2; xclip -o -selection clipboard`;
@@ -850,7 +859,7 @@ async function paste(text){if(isWin()){try{const f=dir+'/out.txt';await D.fs.wri
  const r=await D.childProcess.exec(`powershell -NoProfile -STA -ExecutionPolicy Bypass -File "${wp(dir+'/paste.ps1')}" -F "${wp(f)}"`,{timeout:15000});
  if(r.code!==0)throw new Error((r.stderr||'exit '+r.code).slice(0,200));log('pasted '+text.length+' chars');return true}
  catch(e){toast('Paste failed: '+String(e.message||e).slice(0,160));return false}}return pasteOld(text)}
-async function pasteOld(text){if(isLinux()){try{await D.clipboard.writeText(text);await new Promise(r=>setTimeout(r,60));const r=await D.childProcess.exec('xdotool key ctrl+v',{timeout:10000});if(r.code!==0)throw new Error(r.stderr||'xdotool paste failed');log('pasted '+text.length+' chars');return true}catch(e){toast('Copied to clipboard, but paste failed: '+(e.message||e).slice(0,140));return false}}try{const f=dir+'/out.txt';await D.fs.writeFile(f,text,'utf8');let cmd;
+async function pasteOld(text){if(isLinux()){try{if(isWayland()){const f=dir+'/out.txt';await D.fs.writeFile(f,text,'utf8');const r0=await D.childProcess.exec(`wl-copy < "${wp(f)}"`,{timeout:10000});if(r0.code!==0)throw new Error(r0.stderr||'wl-copy failed')}else await D.clipboard.writeText(text);await new Promise(r=>setTimeout(r,60));await linuxInjectKey('paste');log('pasted '+text.length+' chars');return true}catch(e){toast('Copied to clipboard, but paste failed: '+(e.message||e).slice(0,140));return false}}try{const f=dir+'/out.txt';await D.fs.writeFile(f,text,'utf8');let cmd;
  if(isWin())cmd=`powershell -NoProfile -STA -Command "Set-Clipboard -Value ([IO.File]::ReadAllText('${wp(f).replace(/'/g,"''")}'));Add-Type -AssemblyName System.Windows.Forms;Start-Sleep -Milliseconds 80;[System.Windows.Forms.SendKeys]::SendWait('^v')"`;
  else if(plat==='darwin')cmd=`pbcopy < "${f}" && osascript -e 'tell application "System Events" to keystroke "v" using command down'`;
  else cmd=`xclip -selection clipboard < "${f}" && xdotool key ctrl+v`;
@@ -877,7 +886,7 @@ async function perms(){if(!D?.permissions){$('#perms').innerHTML='<span>Desktop 
  const p=await D.permissions.state().catch(()=>({}));full=p['full-access']==='granted';
  $('#perms').innerHTML=['full-access'].map(k=>`<span>${esc(k.replace('-',' '))}: ${esc(p[k]||'?')}</span>`).join('')}
 async function grant(){try{await D.permissions.request(['full-access'])}catch(e){toast('Permission request failed: '+e.message)}await boot2()}
-async function boot2(){try{plat=await D.os.platform()}catch{}await perms();
+async function boot2(){try{plat=await D.os.platform()}catch{}try{sessionType=(await D.os.session?.())||''}catch{}await perms();
  if(!full&&D?.permissions){try{await D.permissions.request(['full-access']);await perms()}catch(e){log('permission prompt: '+e.message)}}if(full){try{home=(await D.os.homedir()).replace(/\\/g,'/');dir=home+'/.voxa';await D.fs.mkdir(dir,{recursive:true});$('#dirLbl').textContent='Data folder: '+dir;await load();if(isLinux()&&st.cfg.localCmd==='whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np')st.cfg.localCmd='whisper-cli -m "$HOME/whisper/ggml-base.en.bin" -f "{file}" -nt -np';bindSettings();renderChips();renderRows();renderRecent()}catch(e){console.error(e)}}
  await startWatcher();startOverlay();showKey();setTray();status()}
 $('#permBtn').onclick=()=>D?.permissions?grant():toast('Install the desktop app first.');

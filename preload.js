@@ -21,7 +21,7 @@ const desktop = {
       return { stdout: { on: (e, f) => e === 'data' && h.stdout.push(f) }, stderr: { on: (e, f) => e === 'data' && h.stderr.push(f) },
         stdin: { write: async d => inv('proc.write', await pend, d) }, on: (ev, f) => h[ev] && h[ev].push(f), kill: async () => inv('proc.kill', await pend) }; }
   },
-  os: { platform: () => inv('os.platform'), homedir: () => inv('os.homedir') },
+  os: { platform: () => inv('os.platform'), homedir: () => inv('os.homedir'), session: () => inv('os.session') },
   shell: { openPath: p => inv('shell.openPath', p) },
   clipboard: { writeText: t => inv('clipboard.writeText', t), readText: () => inv('clipboard.readText') },
   overlay: { set: s => inv('overlay.set', s) },

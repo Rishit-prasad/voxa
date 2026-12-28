@@ -1,4 +1,4 @@
-# Voxa: free voice dictation for Windows
+# Voxa: free voice dictation for Windows, Linux Mint, and Bazzite
 
 **Hold a key. Speak. Let go.** Clean text lands wherever your cursor is.
 Use it for essays, code, and talking to your AI. You speak about 3x faster than you type.
@@ -7,11 +7,17 @@ Use it for essays, code, and talking to your AI. You speak about 3x faster than 
 
 Click the link, then download **Voxa-Windows.zip** under *Assets*.
 
+## [⬇ Download for Linux](../../releases/latest)
+
+Click the link, then download the Linux build under *Assets* — `.AppImage`,
+`.deb` (Mint/Ubuntu), or `.rpm` (Bazzite/Fedora). See the Linux sections
+below for setup.
+
 ## Features
 
 Hold to talk · Hands-free (double-tap to lock) · Auto clean-up · Backtrack ("2, actually 3") · Smart lists · Voice commands ("new line", "press enter") · Command Mode ("Hey Voxa, make this formal") · Styles · Dictionary · Snippets · Any language · Mic picker · Usage bar
 
-## Setup (2 minutes)
+## Setup (Windows, 2 minutes)
 
 1. **Unzip** the download and open `Voxa.exe`.
    If Windows shows a blue warning, click **More info**, then **Run anyway**. It shows because the app isn't code-signed.
@@ -51,7 +57,40 @@ This fork adds Linux support. It targets X11 sessions (e.g. Linux Mint 27 with C
    the key is watched globally but not swallowed, so a normal letter key would
    also type into the focused app.
 
-Wayland sessions are not supported yet.
+Wayland sessions: see the Bazzite section below.
+
+## Linux (Bazzite, GNOME Wayland)
+
+Voxa also runs on Bazzite (Fedora-based, immutable) under GNOME/Wayland. On
+Wayland there is no X11 `xdotool` pasting into native apps, so Voxa detects
+the session at runtime and switches automatically: on X11 it keeps using
+`xdotool`, on Wayland it puts text on the clipboard with `wl-copy` and sends
+Ctrl+V with `ydotool` (real keystrokes via `/dev/uinput`). The tray icon
+works out of the box (Bazzite ships the AppIndicator extension).
+
+1. **Enable the key-injection daemon (once).** `ydotool`, `xdotool`,
+   `wl-clipboard` and `python3` already ship with Bazzite; just start the
+   daemon:
+
+   ```
+   sudo systemctl enable --now ydotool
+   ```
+
+2. **Download a build** from *Releases* — either the `.AppImage`
+   (`chmod +x Voxa-*.AppImage && ./Voxa-*.AppImage`) or the `.rpm`
+   (`rpm-ostree install ./Voxa-*.rpm`, then reboot once).
+
+3. **Talk-key permissions (first run only):** same as above —
+
+   ```
+   sudo usermod -aG input "$USER"
+   ```
+
+   then log out and back in.
+
+4. Paste a free Groq key into Settings, pick your talk key, then hold it,
+   speak, and release. Modifier combos (like Ctrl+Alt) work best as a talk
+   key, as on X11: the key is watched globally but not swallowed.
 
 ## Build it yourself
 
@@ -59,5 +98,5 @@ Wayland sessions are not supported yet.
 npm install
 npm start          # run
 npm run dist       # build Windows (run on Windows)
-npm run dist:linux # build Linux AppImage + deb (run on Linux, or via GitHub Actions)
+npm run dist:linux # build Linux AppImage + deb + rpm (run on Linux, or via GitHub Actions)
 ```
