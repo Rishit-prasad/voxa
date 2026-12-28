@@ -80,13 +80,19 @@ works out of the box (Bazzite ships the AppIndicator extension).
    (`chmod +x Voxa-*.AppImage && ./Voxa-*.AppImage`) or the `.rpm`
    (`rpm-ostree install ./Voxa-*.rpm`, then reboot once).
 
-3. **Talk-key permissions (first run only):** same as above —
+3. **Talk-key permissions (first run only):** the key watcher reads
+   `/dev/input`, which needs the `input` group:
 
    ```
    sudo usermod -aG input "$USER"
+   getent group input   # must list your user, e.g. input:x:104:yourname
    ```
 
-   then log out and back in.
+   Then log out and back in and confirm `id` shows `input`. Two traps:
+   running `usermod` from a `sudo` shell adds `root` instead of you (pass
+   your username explicitly), and apps launched from a desktop session that
+   started before the change don't see the new group until you re-login —
+   Voxa retries through `sg input` automatically in that case.
 
 4. Paste a free Groq key into Settings, pick your talk key, then hold it,
    speak, and release. Modifier combos (like Ctrl+Alt) work best as a talk

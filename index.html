@@ -489,7 +489,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Start-Sleep -Milliseconds 150
 [System.Windows.Forms.SendKeys]::SendWait('^v')
 `;
-const EVDEV_PY=`import sys, os, glob, struct, select, subprocess, time
+const EVDEV_PY=`import sys, os, glob, struct, select, subprocess, time, grp, pwd, shlex
 
 EV_KEY = 1
 CODE_MAP = {
@@ -575,11 +575,47 @@ def parse_args(argv):
             i += 1
     return keys, lock, inject
 
+def _input_gid():
+    try:
+        return grp.getgrnam('input').gr_gid
+    except KeyError:
+        return None
+
+def _in_input_db(user):
+    try:
+        return user in grp.getgrnam('input').gr_mem
+    except KeyError:
+        return False
+
+def _perm_message(user):
+    igid = _input_gid()
+    if igid is None:
+        return ' Voxa cannot read /dev/input devices and no input group exists on this system.'
+    if _in_input_db(user):
+        return (' Voxa cannot read /dev/input devices even though ' + user + ' is in the input group. '
+                'This login session started before the group was added: log out and back in, '
+                "or launch Voxa from a terminal started with 'newgrp input'.")
+    return (' Voxa cannot read /dev/input devices: user ' + user + ' is not in the input group. '
+            'Run: sudo usermod -aG input ' + user + ' - then verify with getent group input '
+            '(your user must be listed) and log out and back in.')
+
 def main():
     keys, lock, inject = parse_args(sys.argv[1:])
     if not keys:
         print('no talk keys configured', file=sys.stderr, flush=True)
         return 2
+    user = pwd.getpwnam(os.getuid()).pw_name
+    igid = _input_gid()
+    if igid is not None and igid not in os.getgroups() and _in_input_db(user) and not os.environ.get('VOXA_INPUT_RETRY'):
+        # Member of input in /etc/group, but this session predates the group
+        # (desktop apps keep login-time groups). Re-exec via sg/newgrp so the
+        # watcher gets egid=input without requiring a logout/login cycle.
+        os.environ['VOXA_INPUT_RETRY'] = '1'
+        cmd = 'exec ' + shlex.join([sys.executable, os.path.abspath(sys.argv[0])] + sys.argv[1:])
+        try:
+            os.execvp('sg', ['sg', 'input', '-c', cmd])
+        except OSError:
+            pass
     fds = {}
     for path in sorted(glob.glob('/dev/input/event*')):
         try:
@@ -588,7 +624,7 @@ def main():
         except OSError:
             continue
     if not fds:
-        print(' Voxa cannot read /dev/input devices. Add your user to the input group (sudo usermod -aG input $USER), then log out and back in.', file=sys.stderr, flush=True)
+        print(_perm_message(user), file=sys.stderr, flush=True)
         return 2
     print('ready', flush=True)
     logic = HoldLogic(lock)
