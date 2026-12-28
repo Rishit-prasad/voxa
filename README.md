@@ -81,18 +81,21 @@ works out of the box (Bazzite ships the AppIndicator extension).
    (`rpm-ostree install ./Voxa-*.rpm`, then reboot once).
 
 3. **Talk-key permissions (first run only):** the key watcher reads
-   `/dev/input`, which needs the `input` group:
+   `/dev/input`. On Bazzite the `input` group is served by systemd's user
+   database and `usermod` does not stick (its `/etc/group` is a stub), so
+   grant your session access with a udev rule instead:
 
    ```
-   sudo usermod -aG input "$USER"
-   getent group input   # must list your user, e.g. input:x:104:yourname
+   echo 'SUBSYSTEM=="input", KERNEL=="event*", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/99-voxa-input.rules
+   sudo udevadm control --reload-rules
+   sudo udevadm trigger --subsystem-match=input
+   getfacl /dev/input/event* 2>/dev/null | grep yourusername   # expect an ACL entry
    ```
 
-   Then log out and back in and confirm `id` shows `input`. Two traps:
-   running `usermod` from a `sudo` shell adds `root` instead of you (pass
-   your username explicitly), and apps launched from a desktop session that
-   started before the change don't see the new group until you re-login —
-   Voxa retries through `sg input` automatically in that case.
+   logind then grants your active desktop session read access — no
+   logout/login needed. (On Mint/Ubuntu the classic `sudo usermod -aG
+   input "$USER"` + re-login works instead; Voxa also retries through
+   `sg input` automatically when your session predates a group change.)
 
 4. Paste a free Groq key into Settings, pick your talk key, then hold it,
    speak, and release. Modifier combos (like Ctrl+Alt) work best as a talk
