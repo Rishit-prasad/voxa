@@ -12,26 +12,56 @@
   .bars{display:flex;align-items:center;gap:6px;height:26px}
   .bars i{display:block;width:4px;height:8px;border-radius:3px;background:#ff2e93}
   body.rec .dot{background:#ff2e93}
-  body.rec .bars i{animation:eq .7s ease-in-out infinite alternate}
-  body.rec .bars i:nth-child(2){animation-delay:.12s}
-  body.rec .bars i:nth-child(3){animation-delay:.24s}
-  body.rec .bars i:nth-child(4){animation-delay:.08s}
-  body.rec .bars i:nth-child(5){animation-delay:.3s}
-  body.busy .bars i{animation:eq 1s ease-in-out infinite alternate;background:#ff8cc6}
-  body.busy .bars i:nth-child(2){animation-delay:.15s}
-  body.busy .bars i:nth-child(3){animation-delay:.3s}
-  body.busy .bars i:nth-child(4){animation-delay:.45s}
-  body.busy .bars i:nth-child(5){animation-delay:.6s}
-  @keyframes eq{from{height:5px}to{height:24px}}
+  body.busy .bars i{background:#ff8cc6}
 </style>
 </head>
 <body>
   <div class="pill"><div class="dot"></div><div class="bars"><i></i><i></i><i></i><i></i><i></i></div></div>
 <script>
-  if (window.voxaOverlay) window.voxaOverlay.onState(s => {
+(() => {
+  const bars = [...document.querySelectorAll('.bars i')];
+  const N = bars.length;
+  let state = 'idle', target = 0, cur = 0, lastLevelAt = 0, lastTick = 0, lastState = 'idle';
+  const hist = new Array(N).fill(0);
+
+  function onState(s) {
+    if (s === lastState) return;
+    lastState = s; state = s;
     document.body.classList.toggle('rec', s === 'rec');
     document.body.classList.toggle('busy', s === 'busy');
-  });
+    target = 0; cur = 0;
+    hist.fill(0);
+    lastLevelAt = 0;
+  }
+  function onLevel(v) {
+    if (state !== 'rec') return;
+    target = Math.max(0, Math.min(1, Number(v) || 0));
+    lastLevelAt = performance.now();
+  }
+  if (window.voxaOverlay) {
+    window.voxaOverlay.onState(onState);
+    window.voxaOverlay.onLevel(onLevel);
+  }
+
+  function frame(now) {
+    if (state === 'rec') {
+      if (now - lastLevelAt > 300) target = 0;          // mic feed stopped: fall back to silence, never freeze
+      cur += (target - cur) * 0.5;
+      if (now - lastTick >= 33) {
+        lastTick = now;
+        hist.shift(); hist.push(cur);
+        bars.forEach((b, i) => { const v = Math.max(0.02, Math.min(1, hist[i])); b.style.height = (4 + v * 22).toFixed(1) + 'px'; });
+      }
+    } else if (state === 'busy') {
+      const t = now / 180;
+      bars.forEach((b, i) => { const v = 0.22 + 0.25 * Math.abs(Math.sin(t + i * 0.9)); b.style.height = (4 + v * 22).toFixed(1) + 'px'; });
+    } else {
+      bars.forEach(b => { b.style.height = '8px'; });
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>

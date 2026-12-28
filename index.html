@@ -345,12 +345,13 @@ function toast(m){log(m);setState(phase==='idle'?'Ready to listen':$('#state').t
 function setState(s){$('#state').textContent=s}
 
 /* ---------- waveform ---------- */
-const cv=$('#wave');let an=null,raf=0;
+const cv=$('#wave');let an=null,raf=0,lastLvl=0;
 function draw(){const W=cv.clientWidth,H=cv.clientHeight,dpr=devicePixelRatio||1;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,W,H);
- const n=Math.max(16,Math.floor(W/7));let data=null;if(an){data=new Uint8Array(an.fftSize);an.getByteTimeDomainData(data)}
+ const n=Math.max(16,Math.floor(W/7));let data=null,peak=0;if(an){data=new Uint8Array(an.fftSize);an.getByteTimeDomainData(data);for(let j=0;j<data.length;j+=2){const a=Math.abs(data[j]-128)/128;if(a>peak)peak=a}}
  for(let i=0;i<n;i++){let v=.04;if(data){let s=0;const a=Math.floor(i*data.length/n),z=Math.floor((i+1)*data.length/n);for(let j=a;j<z;j++)s=Math.max(s,Math.abs(data[j]-128)/128);v=Math.max(.04,Math.min(1,s*2.4))}
   else if(phase==='rec'){v=.12+.35*Math.abs(Math.sin(Date.now()/180+i*.6))}else if(phase==='busy'){v=.08+.1*Math.abs(Math.sin(Date.now()/300-i*.3))}
   const h=v*H;g.fillStyle=phase==='rec'?'#ff2e93':phase==='busy'?'#ff8cc6':'#5a3d4d';g.fillRect(i*7,(H-h)/2,4,h)}
+ if(phase==='rec'&&an&&D?.overlay?.level){const now=performance.now();if(now-lastLvl>33){lastLvl=now;D.overlay.level(Math.min(1,Math.sqrt(peak)*1.5)).catch(()=>{})}}
  if(phase!=='idle')raf=requestAnimationFrame(draw)}
 new ResizeObserver(()=>{if(phase==='idle')draw()}).observe(cv);
 

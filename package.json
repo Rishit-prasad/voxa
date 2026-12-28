@@ -1,7 +1,7 @@
 {
   "name": "voxa",
   "productName": "Voxa",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Hold a key, speak, release. Clean text pastes at your cursor.",
   "main": "main.js",
   "author": "Voxa",

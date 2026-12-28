@@ -61,7 +61,7 @@ ipcMain.handle('clipboard.writeText', (_, t) => { clipboard.writeText(String(t ?
 ipcMain.handle('clipboard.readText', () => clipboard.readText());
 
 // Linux recording overlay (Windows uses the WinForms pill in index.html)
-let overlayWin = null;
+let overlayWin = null, overlayState = 'idle';
 function ensureOverlay() {
   if (overlayWin && !overlayWin.isDestroyed()) return overlayWin;
   const wa = screen.getPrimaryDisplay().workArea;
@@ -71,21 +71,33 @@ function ensureOverlay() {
     x: Math.round(wa.x + (wa.width - w) / 2), y: Math.round(wa.y + wa.height - h - 24),
     frame: false, transparent: true, alwaysOnTop: true, skipTaskbar: true,
     focusable: false, resizable: false, movable: false, show: false,
-    webPreferences: { preload: path.join(__dirname, 'overlay-preload.js'), contextIsolation: true, sandbox: true }
+    webPreferences: { preload: path.join(__dirname, 'overlay-preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false }
   });
   overlayWin.setAlwaysOnTop(true, 'screen-saver');
   try { overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
   overlayWin.loadFile(path.join(__dirname, 'overlay.html'));
+  overlayWin.webContents.on('did-finish-load', () => {
+    if (overlayWin && !overlayWin.isDestroyed()) overlayWin.webContents.send('overlay.state', overlayState);
+  });
   overlayWin.on('closed', () => { overlayWin = null; });
   return overlayWin;
 }
 ipcMain.handle('overlay.set', (_, state) => {
+  overlayState = (state === 'rec' || state === 'busy') ? state : 'idle';
   try {
     const w = ensureOverlay();
-    if (state === 'rec' || state === 'busy') {
-      w.webContents.send('overlay.state', state);
+    if (overlayState !== 'idle') {
+      w.webContents.send('overlay.state', overlayState);
       if (!w.isVisible()) w.showInactive();
     } else if (w.isVisible()) w.hide();
   } catch (e) { console.error(e); }
+  return true;
+});
+ipcMain.handle('overlay.level', (_, level) => {
+  try {
+    if (overlayState === 'rec' && overlayWin && !overlayWin.isDestroyed()) {
+      overlayWin.webContents.send('overlay.level', Math.max(0, Math.min(1, Number(level) || 0)));
+    }
+  } catch {}
   return true;
 });
