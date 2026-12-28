@@ -17,5 +17,5 @@
     "rpm": { "depends": ["xdotool", "wl-clipboard", "ydotool", "python3"] },
     "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true, "createDesktopShortcut": true, "createStartMenuShortcut": true }
   },
-  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^25.1.8" }
+  "devDependencies": { "electron": "^33.0.0", "electron-builder": "^26.18.0" }
 }
