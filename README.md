@@ -68,13 +68,34 @@ the session at runtime and switches automatically: on X11 it keeps using
 Ctrl+V with `ydotool` (real keystrokes via `/dev/uinput`). The tray icon
 works out of the box (Bazzite ships the AppIndicator extension).
 
-1. **Enable the key-injection daemon (once).** `ydotool`, `xdotool`,
-   `wl-clipboard` and `python3` already ship with Bazzite; just start the
-   daemon:
+1. **Enable the key-injection daemon as your user (once).** `ydotool`,
+   `xdotool`, `wl-clipboard` and `python3` already ship with Bazzite. Do
+   **not** use the packaged system service (`sudo systemctl enable ydotool`):
+   it runs as root and listens on `/tmp/.ydotool_socket` with mode 0600,
+   which your user cannot reach. Run `ydotoold` as a user service instead so
+   its socket lands in your runtime dir where Voxa looks for it:
 
    ```
-   sudo systemctl enable --now ydotool
+   sudo systemctl disable --now ydotool 2>/dev/null
+   mkdir -p ~/.config/systemd/user
+   cat > ~/.config/systemd/user/ydotool.service <<'EOF'
+   [Unit]
+   Description=ydotoold (Voxa user service)
+
+   [Service]
+   ExecStart=/usr/bin/ydotoold
+   Restart=always
+
+   [Install]
+   WantedBy=default.target
+   EOF
+   systemctl --user daemon-reload
+   systemctl --user enable --now ydotool
+   ls -l "$XDG_RUNTIME_DIR/.ydotool_socket"   # expect a socket owned by you
    ```
+
+   This relies on logind's `/dev/uinput` uaccess ACL for your active
+   session, so no `input` group or root daemon is needed for pasting.
 
 2. **Download a build** from *Releases* — either the `.AppImage`
    (`chmod +x Voxa-*.AppImage && ./Voxa-*.AppImage`) or the `.rpm`
